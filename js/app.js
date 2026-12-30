@@ -2,8 +2,9 @@
    Web Mockup Generator: app logic
    ========================================================= */
 (function () {
-  const { THEMES, CATEGORIES, SCENES, getModel, slotFor, renderDevice, renderSingle, renderScene, makePlaceholder } =
-    window.WMG;
+  const {
+    THEMES, CATEGORIES, SCENES, LIFESTYLE, getModel, slotFor, renderDevice, renderSingle, renderScene, renderLifestyle, makePlaceholder,
+  } = window.WMG;
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 
@@ -46,12 +47,15 @@
   const OUTPUTS = [
     ...Object.values(SCENES).map((s) => ({ kind: 'scene', id: s.id })),
     ...Object.keys(CATEGORIES).map((cat) => ({ kind: 'device', id: cat })),
+    ...LIFESTYLE.map((s) => ({ kind: 'life', id: s.id })),
   ];
+  const lifeById = Object.fromEntries(LIFESTYLE.map((s) => [s.id, s]));
   function slug(s) {
     return s.toLowerCase().replace(/\+/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
   }
   function nameOf(out) {
     if (out.kind === 'scene') return SCENES[out.id].name;
+    if (out.kind === 'life') return lifeById[out.id].name;
     return `${CATEGORIES[out.id].label} · ${getModel(out.id, state.models[out.id]).name}`;
   }
   function fileOf(out) {
@@ -74,6 +78,7 @@
   }
   function renderOutput(output, devices) {
     const o = opts();
+    if (output.kind === 'life') return renderLifestyle(output.id, { devices, img: imageFor, opts: o, scales: sceneScales() });
     return output.kind === 'scene'
       ? renderScene(output.id, devices, o, sceneScales())
       : renderSingle(devices[output.id], o);
@@ -98,7 +103,12 @@
           </button>
         </div>`;
       $('button', card).addEventListener('click', () => downloadOne(out));
-      (out.kind === 'scene' ? $('#gallery-scenes') : $('#gallery-devices')).appendChild(card);
+      const host = { scene: '#gallery-scenes', device: '#gallery-devices', life: '#gallery-life' }[out.kind];
+      if (out.kind === 'life') {
+        card.classList.add('is-life');
+        if (lifeById[out.id].env) card.dataset.env = '1';
+      }
+      $(host).appendChild(card);
       cards[out.id] = {
         canvas: $('canvas', card),
         title: $('h4', card),
@@ -128,10 +138,10 @@
     OUTPUTS.forEach((out) => {
       const full = renderOutput(out, devices);
       const c = cards[out.id];
-      paintPreview(c.canvas, full, out.kind === 'scene' ? 1400 : 900);
+      paintPreview(c.canvas, full, out.kind === 'device' ? 900 : 1400);
       c.title.textContent = nameOf(out);
       c.size.textContent = `${full.width} × ${full.height}px`;
-      c.preview.classList.toggle('is-transparent', transparent);
+      c.preview.classList.toggle('is-transparent', transparent && !(out.kind === 'life' && lifeById[out.id].env));
       if (out.id === 'all') paintPreview($('#hero-canvas'), full, 1400);
     });
     $('.hero-card').classList.toggle('is-transparent', transparent);
