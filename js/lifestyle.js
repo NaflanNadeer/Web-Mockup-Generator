@@ -124,6 +124,8 @@
   }
 
   let GL;
+  // most layers (front + edge layers) the single-pass shader composites
+  const STACK_MAX = 41;
   function getGL() {
     if (GL !== undefined) return GL;
     GL = null;
@@ -178,13 +180,80 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.uniform1i(gl.getUniformLocation(prog, 'tex'), 0);
       GL = {
         c,
         gl,
-        max: Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 4096),
+        prog,
+        max: Math.min(
+          gl.getParameter(gl.MAX_TEXTURE_SIZE),
+          gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+          gl.getParameter(gl.MAX_VIEWPORT_DIMS)[0],
+          gl.getParameter(gl.MAX_VIEWPORT_DIMS)[1],
+          8192
+        ),
         u: ['r0', 'r1', 'r2', 'hgt'].reduce((o, k) => ((o[k] = gl.getUniformLocation(prog, k)), o), {}),
         last: null,
       };
+      // second program: a device's front plus all of its edge layers in one pass
+      try {
+        if (gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) < STACK_MAX * 3 + 8) throw new Error('few uniforms');
+        const p2 = gl.createProgram();
+        gl.attachShader(p2, sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));
+        gl.attachShader(
+          p2,
+          sh(
+            gl.FRAGMENT_SHADER,
+            `precision highp float;
+            #define MAXL ${STACK_MAX}
+            uniform sampler2D front; uniform sampler2D side;
+            uniform vec3 H[${STACK_MAX * 3}]; uniform int n; uniform float hgt;
+            vec4 comp(vec2 px){
+              vec4 acc = vec4(0.0);
+              vec3 p = vec3(px, 1.0);
+              for (int i = 0; i < MAXL; i++) {
+                if (i >= n) break;
+                float w = dot(H[i * 3 + 2], p);
+                vec2 uv = vec2(dot(H[i * 3], p), dot(H[i * 3 + 1], p)) / w;
+                if (w > 0.0 && uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0) {
+                  vec4 s = i == 0 ? texture2D(front, uv) : texture2D(side, uv);
+                  acc += (1.0 - acc.a) * s;
+                  if (acc.a > 0.996) break;
+                }
+              }
+              return acc;
+            }
+            void main(){
+              vec2 px = vec2(gl_FragCoord.x, hgt - gl_FragCoord.y);
+              gl_FragColor = 0.25 * (comp(px + vec2(-0.25, -0.25)) + comp(px + vec2(0.25, -0.25)) +
+                                     comp(px + vec2(-0.25, 0.25)) + comp(px + vec2(0.25, 0.25)));
+            }`
+          )
+        );
+        gl.bindAttribLocation(p2, lp, 'p');
+        gl.linkProgram(p2);
+        if (!gl.getProgramParameter(p2, gl.LINK_STATUS)) throw new Error('stack link failed');
+        gl.useProgram(p2);
+        gl.uniform1i(gl.getUniformLocation(p2, 'front'), 1);
+        gl.uniform1i(gl.getUniformLocation(p2, 'side'), 2);
+        const mk = (unit) => {
+          gl.activeTexture(gl.TEXTURE0 + unit);
+          const t = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, t);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        };
+        mk(1);
+        mk(2);
+        gl.activeTexture(gl.TEXTURE0);
+        GL.p2 = p2;
+        GL.u2 = ['H', 'n', 'hgt'].reduce((o, k) => ((o[k] = gl.getUniformLocation(p2, k)), o), {});
+        GL.lastF = GL.lastS = null;
+      } catch (e) {
+        console.warn('Single-pass edges unavailable', e);
+      }
     } catch (e) {
       console.warn('WebGL warp unavailable, using 2D fallback', e);
       GL = null;
@@ -201,6 +270,8 @@
     c.width = w;
     c.height = h;
     gl.viewport(0, 0, w, h);
+    gl.useProgram(G.prog);
+    gl.activeTexture(gl.TEXTURE0);
     if (G.last !== src) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
       G.last = src;
@@ -210,6 +281,39 @@
     gl.uniform3f(u.r1, H[3], H[4], H[5]);
     gl.uniform3f(u.r2, H[6], H[7], H[8]);
     gl.uniform1f(u.hgt, h);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    ctx.drawImage(c, x0, y0);
+    return true;
+  }
+
+  /** front texture on quads[0], edge texture on quads[1..] (front to back), composited in one GPU pass */
+  function stackGL(G, ctx, front, side, quads) {
+    const xs = quads.flat().map((p) => p[0]), ys = quads.flat().map((p) => p[1]);
+    const x0 = Math.floor(Math.min(...xs)), y0 = Math.floor(Math.min(...ys));
+    const w = Math.ceil(Math.max(...xs)) - x0 + 1, h = Math.ceil(Math.max(...ys)) - y0 + 1;
+    if (w < 2 || h < 2 || w > G.max || h > G.max || quads.length > STACK_MAX) return false;
+    if ([front, side].some((t) => t.width > G.max || t.height > G.max)) return false;
+    const { gl, c, u2 } = G;
+    c.width = w;
+    c.height = h;
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(G.p2);
+    if (G.lastF !== front) {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, front);
+      G.lastF = front;
+    }
+    if (G.lastS !== side) {
+      gl.activeTexture(gl.TEXTURE2);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, side);
+      G.lastS = side;
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    const arr = new Float32Array(STACK_MAX * 9);
+    quads.forEach((q, i) => arr.set(inv3(sq2quad(q.map(([x, y]) => [x - x0, y - y0]))), i * 9));
+    gl.uniform3fv(u2.H, arr);
+    gl.uniform1i(u2.n, quads.length);
+    gl.uniform1f(u2.hgt, h);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     ctx.drawImage(c, x0, y0);
     return true;
@@ -318,9 +422,21 @@
     const q0 = quad(P, o, U, V);
     const qb = quad(P, add(o, mul(N, depth)), U, V);
     const sep = Math.max(...q0.map((p, i) => Math.hypot(p[0] - qb[i][0], p[1] - qb[i][1])));
-    const layers = Math.max(2, Math.min(48, Math.ceil(sep / 1.6)));
+    const layers = Math.max(2, Math.min(STACK_MAX - 1, Math.ceil(sep / 1.6)));
     const sideTex = downscale(side, quadScale(side, q0));
-    for (let i = layers; i >= 1; i--) warp(ctx, side, quad(P, add(o, mul(N, (depth * i) / layers)), U, V), sideTex);
+    const layerQuads = [];
+    for (let i = 1; i <= layers; i++) layerQuads.push(quad(P, add(o, mul(N, (depth * i) / layers)), U, V));
+    // fast path: the front and every edge layer in a single GPU pass
+    let G = getGL();
+    if (G && G.gl.isContextLost()) G = GL = null;
+    if (G && G.p2) {
+      try {
+        if (stackGL(G, ctx, downscale(front, quadScale(front, q0)), sideTex, [q0, ...layerQuads])) return q0;
+      } catch (e) {
+        console.warn(e);
+      }
+    }
+    for (let i = layers - 1; i >= 0; i--) warp(ctx, side, layerQuads[i], sideTex);
     warp(ctx, front, q0);
     return q0;
   }

@@ -167,7 +167,9 @@
     return [Math.round(w * k), Math.round(h * k)];
   }
   /** renders one output so its long side is exactly 2560 (2K) or 3840 (4K) pixels */
-  function renderExport(out) {
+  // device frames shared by every scene in one export; single devices get frames at their exact size
+  const sharedScale = () => QUALITY[state.quality] / 2000;
+  function renderExport(out, shared) {
     if (!baseSize[out.id]) {
       const c = renderOutput(out, buildDeviceCanvases(1), 1);
       baseSize[out.id] = [c.width, c.height];
@@ -176,7 +178,11 @@
     const [ew, eh] = exportSize(out);
     // render a touch larger than needed, then resample to the exact size
     const k = (QUALITY[state.quality] / Math.max(bw, bh)) * 1.02;
-    const full = renderOutput(out, buildDeviceCanvases(k), k);
+    const devices =
+      out.kind === 'device'
+        ? { [out.id]: renderCategory(out.id, state.models[out.id], opts(k)) }
+        : shared || buildDeviceCanvases(sharedScale());
+    const full = renderOutput(out, devices, k);
     if (full.width === ew && full.height === eh) return full;
     const c = document.createElement('canvas');
     c.width = ew;
@@ -312,20 +318,26 @@
     const q = state.quality.toUpperCase();
     try {
       const zip = window.JSZip ? new window.JSZip() : null;
+      const shared = buildDeviceCanvases(sharedScale());
+      // PNG encoding runs off the main thread, so keep rendering while earlier images encode
+      const pending = [];
       for (let i = 0; i < OUTPUTS.length; i++) {
         const out = OUTPUTS[i];
         toast(`Rendering ${q} mockups… ${i + 1} of ${OUTPUTS.length}`, false, true);
         await nextFrame();
-        const blob = await canvasToBlob(renderExport(out));
-        if (zip) zip.file(fileOf(out), blob);
-        else {
-          saveBlob(blob, prefix() + fileOf(out));
+        const job = canvasToBlob(renderExport(out, shared));
+        if (zip) {
+          pending.push(job.then((blob) => zip.file(fileOf(out), blob)));
+          if (pending.length >= 3) await pending.shift();
+        } else {
+          saveBlob(await job, prefix() + fileOf(out));
           await new Promise((r) => setTimeout(r, 350));
         }
       }
+      await Promise.all(pending);
       if (zip) {
         toast('Packing ZIP…', false, true);
-        const blob = await zip.generateAsync({ type: 'blob' });
+        const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
         saveBlob(blob, `${prefix()}mockups-${state.quality}.zip`);
         toast(`ZIP with ${OUTPUTS.length} ${q} mockups downloaded`);
       } else {
