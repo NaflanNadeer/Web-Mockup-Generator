@@ -315,6 +315,7 @@ code {
   font: 600 14px var(--sans); color: var(--ink-2); cursor: pointer; transition: background 0.2s, color 0.2s;
 }
 .seg-btn.active { background: #fff; color: var(--brand); box-shadow: var(--shadow-sm); }
+.seg-btn small { font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 4px; }
 .sw { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.12); }
 .sw-midnight { background: linear-gradient(135deg, #55575e, #1a1b1f); }
 .sw-silver { background: linear-gradient(135deg, #f5f6f8, #b9bdc4); }

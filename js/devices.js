@@ -855,10 +855,12 @@
   function renderDevice(category, modelId, img, opts) {
     const d = getModel(category, modelId);
     const t = THEMES[opts.theme] || THEMES.midnight;
+    const k = opts.scale || 1;
     const c = document.createElement('canvas');
-    c.width = d.w;
-    c.height = d.h;
+    c.width = Math.round(d.w * k);
+    c.height = Math.round(d.h * k);
     const ctx = c.getContext('2d');
+    ctx.scale(k, k);
     d.body(ctx, t, opts);
 
     const s = d.screen;
@@ -911,8 +913,10 @@
     ctx.save();
     if (opts.shadow) {
       ctx.shadowColor = 'rgba(8, 24, 20, 0.30)';
-      ctx.shadowBlur = size * 0.05;
-      ctx.shadowOffsetY = size * 0.022;
+      // shadow sizes are in device pixels, so convert from the current scale
+      const px = ctx.getTransform().a;
+      ctx.shadowBlur = size * 0.05 * px;
+      ctx.shadowOffsetY = size * 0.022 * px;
     }
     fn();
     ctx.restore();
@@ -925,6 +929,7 @@
     c.width = deviceCanvas.width + pad * 2;
     c.height = deviceCanvas.height + pad * 2;
     const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
     paintBackground(ctx, c.width, c.height, opts);
     withShadow(ctx, opts, Math.max(deviceCanvas.width, deviceCanvas.height) * 0.6, () =>
       ctx.drawImage(deviceCanvas, pad, pad)
@@ -955,11 +960,14 @@
     const offX = (sc.W - (maxX - minX) * k) / 2 - minX * k;
     const offY = sc.H - maxY * k;
 
+    const res = opts.scale || 1;
     const c = document.createElement('canvas');
-    c.width = sc.W + pad * 2;
-    c.height = sc.H + pad * 2;
+    c.width = Math.round((sc.W + pad * 2) * res);
+    c.height = Math.round((sc.H + pad * 2) * res);
     const ctx = c.getContext('2d');
-    paintBackground(ctx, c.width, c.height, opts);
+    ctx.scale(res, res);
+    ctx.imageSmoothingQuality = 'high';
+    paintBackground(ctx, sc.W + pad * 2, sc.H + pad * 2, opts);
     boxes.forEach((b) => {
       const x = pad + offX + b.x * k, y = pad + offY + b.y * k, w = b.w * k, h = b.h * k;
       withShadow(ctx, opts, w, () => ctx.drawImage(b.dc, x, y, w, h));
@@ -972,10 +980,10 @@
     const dims = { mobile: [390, 844], tablet: [768, 1024], desktop: [1512, 945] }[kind];
     const [W, H] = dims;
     const c = document.createElement('canvas');
-    c.width = W * 2;
-    c.height = H * 2;
+    c.width = W * 3;
+    c.height = H * 3;
     const ctx = c.getContext('2d');
-    ctx.scale(2, 2);
+    ctx.scale(3, 3);
     const brand = '#0f5c4d', soft = '#e5efeb', line = '#d9e4e0', ink = '#1a2a26';
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, W, H);

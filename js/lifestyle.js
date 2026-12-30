@@ -8,6 +8,10 @@
   const WMG = window.WMG;
   const { THEMES } = WMG;
   const RAD = Math.PI / 180;
+  // output resolution multiplier for the scene being rendered (set by renderLifestyle)
+  let RES = 1;
+  // device pixels per user unit for the current transform (shadow sizes ignore the transform)
+  const pxOf = (ctx) => ctx.getTransform().a;
 
   /* ---------- small utils ---------- */
   function canvas(w, h) {
@@ -262,7 +266,9 @@
   /** draw src (canvas/image) so its corners land on quad q = [TL, TR, BR, BL] */
   function warp(ctx, src, q, prescaled) {
     let tex = prescaled || downscale(src, quadScale(src, q));
-    const G = getGL();
+    let G = getGL();
+    // if the browser dropped the WebGL context, keep going with the 2D fallback
+    if (G && G.gl.isContextLost()) G = GL = null;
     if (G) {
       if (tex.width > G.max || tex.height > G.max) tex = downscale(tex, G.max / Math.max(tex.width, tex.height));
       try {
@@ -320,12 +326,12 @@
   }
   /** soft shadow of a polygon (drawn via an offset so only the blur is visible) */
   function softShadow(ctx, pts, blur, alpha) {
-    const off = 20000;
+    const off = 20000, px = pxOf(ctx);
     ctx.save();
     ctx.shadowColor = `rgba(10,14,12,${alpha})`;
-    ctx.shadowBlur = blur;
+    ctx.shadowBlur = blur * px;
     ctx.shadowOffsetX = off;
-    fillPoly(ctx, pts.map(([x, y]) => [x - off, y]), '#000');
+    fillPoly(ctx, pts.map(([x, y]) => [x - off / px, y]), '#000');
     ctx.restore();
   }
   function edgeFill(t) {
@@ -360,8 +366,9 @@
 
   function lidTexture(img, t, o) {
     const W = 1600, H = 1040;
-    const c = canvas(W, H);
+    const c = canvas(W * RES, H * RES);
     const x = c.getContext('2d');
+    x.scale(RES, RES);
     rr(x, 0, 0, W, H, 44);
     x.fillStyle = lin(x, 0, 0, W, 0, t.edge);
     x.fill();
@@ -389,8 +396,9 @@
   }
   function deckTexture(t) {
     const W = 1600, D = 1100;
-    const c = canvas(W, D);
+    const c = canvas(W * RES, D * RES);
     const x = c.getContext('2d');
+    x.scale(RES, RES);
     rr(x, 0, 0, W, D, [16, 16, 56, 56]);
     x.fillStyle = lin(x, 0, 0, 0, D, t.deck);
     x.fill();
@@ -449,7 +457,12 @@
   /** laptop seen at an angle; float > 0 lifts it above its shadow */
   function laptop3D(img, t, o, { yaw = 30, pitch = 16, dist = 5200, lean = 14, float = 0, shadow = true, light = 0 }) {
     const W = 1600, D = 1100, th = 40, L = 1040, lt = 16;
-    const proj = camera({ yaw, pitch, dist });
+    const cam = camera({ yaw, pitch, dist });
+    const R = RES;
+    const proj = (p) => {
+      const q = cam(p);
+      return [q[0] * R, q[1] * R];
+    };
     const up = [0, -Math.cos(lean * RAD), Math.sin(lean * RAD)];
     const lidN = [0, Math.sin(lean * RAD), Math.cos(lean * RAD)];
     const hinge = [-W / 2, -2, D / 2 - 18];
@@ -457,12 +470,12 @@
     const dO = [-W / 2, 0, D / 2], dU = [W, 0, 0], dV = [0, 0, -D];
     const foot = (gy) => [[-W / 2, gy, D / 2], [W / 2, gy, D / 2], [W / 2, gy, -D / 2], [-W / 2, gy, -D / 2]];
     const pts = [lo, add(lo, dU), ...foot(th), ...foot(th + float)];
-    return stage(proj, pts, W * 0.1, (ctx, P) => {
+    return stage(proj, pts, W * 0.1 * R, (ctx, P) => {
       if (shadow) {
         const f = foot(th + float).map(P);
-        const sx = light * W * 0.06;
-        softShadow(ctx, f.map(([x, y]) => [x + sx, y]), float ? W * 0.07 : W * 0.035, float ? 0.22 : 0.32);
-        if (!float) softShadow(ctx, foot(th).map(P), W * 0.008, 0.5);
+        const sx = light * W * 0.06 * R;
+        softShadow(ctx, f.map(([x, y]) => [x + sx, y]), (float ? W * 0.07 : W * 0.035) * R, float ? 0.22 : 0.32);
+        if (!float) softShadow(ctx, foot(th).map(P), W * 0.008 * R, 0.5);
       }
       const lid = lidTexture(img, t, o);
       slab(ctx, P, lid, silhouette(lid, edgeFill(t), 0.25), lo, dU, mul(up, -L), lidN, lt);
@@ -699,16 +712,18 @@
   function reflect(ctx, dc, cx, bottom, width, alpha = 0.16) {
     const h = (width * dc.height) / dc.width;
     const rh = Math.min(h, width * 0.35);
-    const c = canvas(width, rh);
+    const px = pxOf(ctx);
+    const c = canvas(width * px, rh * px);
     const x = c.getContext('2d');
+    x.scale(px, px);
     x.translate(0, h);
     x.scale(1, -1);
     x.drawImage(dc, 0, 0, width, h);
-    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.setTransform(px, 0, 0, px, 0, 0);
     x.globalCompositeOperation = 'destination-in';
     x.fillStyle = lin(x, 0, 0, 0, rh, [`rgba(0,0,0,${alpha})`, 'rgba(0,0,0,0)']);
     x.fillRect(0, 0, width, rh);
-    ctx.drawImage(c, cx - width / 2, bottom + 2);
+    ctx.drawImage(c, cx - width / 2, bottom + 2, width, rh);
   }
   /** draws c scaled into a box (centered); returns the rect */
   function fitInto(ctx, c, bx, by, bw, bh, opts, drop) {
@@ -718,8 +733,8 @@
     ctx.save();
     if (drop && opts.shadow) {
       ctx.shadowColor = 'rgba(8,24,20,0.28)';
-      ctx.shadowBlur = Math.max(w, h) * 0.045;
-      ctx.shadowOffsetY = Math.max(w, h) * 0.025;
+      ctx.shadowBlur = (Math.max(w, h) * 0.045) * pxOf(ctx);
+      ctx.shadowOffsetY = (Math.max(w, h) * 0.025) * pxOf(ctx);
     }
     ctx.drawImage(c, x, y, w, h);
     ctx.restore();
@@ -734,8 +749,8 @@
     ctx.save();
     if (opts.shadow) {
       ctx.shadowColor = 'rgba(8,24,20,0.18)';
-      ctx.shadowBlur = w * 0.08;
-      ctx.shadowOffsetY = w * 0.03;
+      ctx.shadowBlur = (w * 0.08) * pxOf(ctx);
+      ctx.shadowOffsetY = (w * 0.03) * pxOf(ctx);
     }
     rr(ctx, x, y, w, h, w * 0.02);
     ctx.fillStyle = '#fff';
@@ -851,8 +866,8 @@
           ctx.save();
           if (o.shadow) {
             ctx.shadowColor = 'rgba(8,24,20,0.25)';
-            ctx.shadowBlur = W * 0.03;
-            ctx.shadowOffsetY = W * 0.015;
+            ctx.shadowBlur = (W * 0.03) * pxOf(ctx);
+            ctx.shadowOffsetY = (W * 0.015) * pxOf(ctx);
           }
           fn();
           ctx.restore();
@@ -879,8 +894,8 @@
         ctx.save();
         if (o.shadow) {
           ctx.shadowColor = 'rgba(8,24,20,0.25)';
-          ctx.shadowBlur = W * 0.03;
-          ctx.shadowOffsetY = W * 0.015;
+          ctx.shadowBlur = (W * 0.03) * pxOf(ctx);
+          ctx.shadowOffsetY = (W * 0.015) * pxOf(ctx);
         }
         placeAt(ctx, S.devices.desktop, W * 0.76, H * 0.9, sz(S, 'desktop', W * 0.4));
         ctx.restore();
@@ -1099,12 +1114,19 @@
     const o = S.opts;
     const t = THEMES[o.theme] || THEMES.midnight;
     const pad = sc.env ? 0 : Math.round((o.padding / 100) * sc.W);
-    const c = canvas(sc.W + pad * 2, sc.H + pad * 2);
+    const k = o.scale || 1;
+    RES = k;
+    const c = canvas((sc.W + pad * 2) * k, (sc.H + pad * 2) * k);
     const ctx = c.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
-    if (!sc.env) paintBackground(ctx, c.width, c.height, o);
+    ctx.scale(k, k);
+    if (!sc.env) paintBackground(ctx, sc.W + pad * 2, sc.H + pad * 2, o);
     ctx.translate(pad, pad);
-    sc.draw(ctx, S, sc.W, sc.H, t, o);
+    try {
+      sc.draw(ctx, S, sc.W, sc.H, t, o);
+    } finally {
+      RES = 1;
+    }
     return c;
   }
 

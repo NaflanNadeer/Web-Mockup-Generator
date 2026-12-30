@@ -20,7 +20,13 @@
     shadow: true,
     statusBar: true,
     glare: false,
+    quality: '4k',
   };
+
+  // long side of downloaded images, in pixels
+  const QUALITY = { '2k': 2560, '4k': 3840 };
+  // on-page previews render smaller than the downloads, which keeps the page fast
+  const PREVIEW_SCALE = 0.6;
 
   const placeholders = {
     mobile: makePlaceholder('mobile'),
@@ -32,7 +38,8 @@
   // the laptop falls back to the desktop screenshot when it has none of its own
   const imageFor = (slot) =>
     state.shots[slot] || (slot === 'laptop' && state.shots.desktop) || placeholders[slot];
-  const opts = () => ({
+  const opts = (scale = PREVIEW_SCALE) => ({
+    scale,
     theme: state.theme,
     background: state.background,
     customColor: state.customColor,
@@ -65,8 +72,8 @@
   function renderCategory(cat, modelId, o) {
     return renderDevice(cat, modelId, imageFor(slotFor(cat, modelId)), o);
   }
-  function buildDeviceCanvases() {
-    const o = opts();
+  function buildDeviceCanvases(scale = PREVIEW_SCALE) {
+    const o = opts(scale);
     const out = {};
     Object.keys(CATEGORIES).forEach((cat) => (out[cat] = renderCategory(cat, state.models[cat], o)));
     return out;
@@ -76,8 +83,8 @@
     Object.keys(CATEGORIES).forEach((cat) => (s[cat] = getModel(cat, state.models[cat]).sceneScale || 1));
     return s;
   }
-  function renderOutput(output, devices) {
-    const o = opts();
+  function renderOutput(output, devices, scale = PREVIEW_SCALE) {
+    const o = opts(scale);
     if (output.kind === 'life') return renderLifestyle(output.id, { devices, img: imageFor, opts: o, scales: sceneScales() });
     return output.kind === 'scene'
       ? renderScene(output.id, devices, o, sceneScales())
@@ -152,20 +159,51 @@
     ctx.drawImage(source, 0, 0, target.width, target.height);
   }
 
+  /* ---------- export size ---------- */
+  const baseSize = {}; // output size at scale 1
+  function exportSize(out) {
+    const [w, h] = baseSize[out.id];
+    const k = QUALITY[state.quality] / Math.max(w, h);
+    return [Math.round(w * k), Math.round(h * k)];
+  }
+  /** renders one output so its long side is exactly 2560 (2K) or 3840 (4K) pixels */
+  function renderExport(out) {
+    if (!baseSize[out.id]) {
+      const c = renderOutput(out, buildDeviceCanvases(1), 1);
+      baseSize[out.id] = [c.width, c.height];
+    }
+    const [bw, bh] = baseSize[out.id];
+    const [ew, eh] = exportSize(out);
+    // render a touch larger than needed, then resample to the exact size
+    const k = (QUALITY[state.quality] / Math.max(bw, bh)) * 1.02;
+    const full = renderOutput(out, buildDeviceCanvases(k), k);
+    if (full.width === ew && full.height === eh) return full;
+    const c = document.createElement('canvas');
+    c.width = ew;
+    c.height = eh;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(full, 0, 0, ew, eh);
+    return c;
+  }
+  const nextFrame = () => new Promise((r) => setTimeout(r, 0));
+
   let renderTimer = null;
   function scheduleRender(delay = 60) {
     clearTimeout(renderTimer);
     renderTimer = setTimeout(renderAll, delay);
   }
   function renderAll() {
-    const devices = buildDeviceCanvases();
+    const devices = buildDeviceCanvases(PREVIEW_SCALE);
     const transparent = state.background === 'transparent';
     OUTPUTS.forEach((out) => {
       const full = renderOutput(out, devices);
       const c = cards[out.id];
       paintPreview(c.canvas, full, out.kind === 'device' ? 900 : 1400);
       c.title.textContent = nameOf(out);
-      c.size.textContent = `${full.width} × ${full.height}px`;
+      baseSize[out.id] = [full.width / PREVIEW_SCALE, full.height / PREVIEW_SCALE];
+      const [ew, eh] = exportSize(out);
+      c.size.textContent = `${ew} × ${eh}px · ${state.quality.toUpperCase()}`;
       c.preview.classList.toggle('is-transparent', transparent && !(out.kind === 'life' && lifeById[out.id].env));
       if (out.id === 'all') paintPreview($('#hero-canvas'), full, 1400);
     });
@@ -257,9 +295,11 @@
   }
   async function downloadOne(out) {
     try {
-      const full = renderOutput(out, buildDeviceCanvases());
+      toast(`Rendering ${nameOf(out)} in ${state.quality.toUpperCase()}…`);
+      await nextFrame();
+      const full = renderExport(out);
       saveBlob(await canvasToBlob(full), prefix() + fileOf(out));
-      toast(`${nameOf(out)} downloaded`);
+      toast(`${nameOf(out)} downloaded (${full.width} × ${full.height}px)`);
     } catch (e) {
       console.error(e);
       toast('Export failed. Try uploading the screenshot instead.', true);
@@ -269,22 +309,27 @@
     const btn = $('#download-all');
     if (btn.classList.contains('loading')) return;
     btn.classList.add('loading');
+    const q = state.quality.toUpperCase();
     try {
-      const devices = buildDeviceCanvases();
-      if (window.JSZip) {
-        const zip = new window.JSZip();
-        for (const out of OUTPUTS) {
-          zip.file(fileOf(out), await canvasToBlob(renderOutput(out, devices)));
-        }
-        const blob = await zip.generateAsync({ type: 'blob' });
-        saveBlob(blob, `${prefix()}mockups.zip`);
-        toast(`ZIP with ${OUTPUTS.length} mockups downloaded`);
-      } else {
-        for (const out of OUTPUTS) {
-          saveBlob(await canvasToBlob(renderOutput(out, devices)), prefix() + fileOf(out));
+      const zip = window.JSZip ? new window.JSZip() : null;
+      for (let i = 0; i < OUTPUTS.length; i++) {
+        const out = OUTPUTS[i];
+        toast(`Rendering ${q} mockups… ${i + 1} of ${OUTPUTS.length}`, false, true);
+        await nextFrame();
+        const blob = await canvasToBlob(renderExport(out));
+        if (zip) zip.file(fileOf(out), blob);
+        else {
+          saveBlob(blob, prefix() + fileOf(out));
           await new Promise((r) => setTimeout(r, 350));
         }
-        toast('All mockups downloaded');
+      }
+      if (zip) {
+        toast('Packing ZIP…', false, true);
+        const blob = await zip.generateAsync({ type: 'blob' });
+        saveBlob(blob, `${prefix()}mockups-${state.quality}.zip`);
+        toast(`ZIP with ${OUTPUTS.length} ${q} mockups downloaded`);
+      } else {
+        toast(`All ${q} mockups downloaded`);
       }
     } catch (e) {
       console.error(e);
@@ -323,6 +368,23 @@
       };
       img.src = src;
     });
+  }
+  /** high-DPI capture (free tier: a few captures per visitor per day) */
+  function hdCaptureUrl(url, w, h, dpr, mobile) {
+    const p = new URLSearchParams({
+      url,
+      screenshot: 'true',
+      meta: 'false',
+      embed: 'screenshot.url',
+      'viewport.width': w,
+      'viewport.height': h,
+      'viewport.deviceScaleFactor': dpr,
+    });
+    if (mobile) {
+      p.set('viewport.isMobile', 'true');
+      p.set('viewport.hasTouch', 'true');
+    }
+    return `https://api.microlink.io/?${p}`;
   }
   function captureUrls(url, hidePopups) {
     // "hidePopovers" auto-clicks elements that look like popup buttons. That clears cookie banners,
@@ -365,17 +427,30 @@
     $('#url-hint').textContent = 'Capturing phone, tablet and desktop screenshots. This can take up to a minute.';
     try {
       const urls = captureUrls(u.href, $('#hide-popups').checked);
-      const [mobile, tablet, desktop] = await Promise.all([
-        loadImage(urls.mobile, true, 90000),
-        loadImage(urls.tablet, true, 90000),
-        loadImage(urls.desktop, true, 90000),
-      ]);
+      const hd = {
+        mobile: hdCaptureUrl(u.href, 390, 844, 3, true),
+        tablet: hdCaptureUrl(u.href, 768, 1024, 2, true),
+        desktop: hdCaptureUrl(u.href, 1512, 945, 2, false),
+      };
+      let fellBack = 0;
+      // try the sharp high-DPI capture first, fall back to the standard one
+      const grab = (slot) =>
+        loadImage(hd[slot], true, 60000).catch(() => {
+          fellBack++;
+          return loadImage(urls[slot], true, 90000);
+        });
+      const [mobile, tablet, desktop] = await Promise.all([grab('mobile'), grab('tablet'), grab('desktop')]);
       state.shots = { mobile, tablet, laptop: null, desktop };
       state.host = u.hostname.replace(/^www\./, '');
       $$('.dropzone').forEach((dz) => setDropzoneThumb(dz, null));
       updateSourceLabel();
       renderAll();
-      toast('Screenshots captured. Your mockups are ready.');
+      toast(
+        fellBack
+          ? 'Captured in standard resolution (the daily HD capture limit was reached). Upload your own screenshots for the sharpest result.'
+          : 'HD screenshots captured. Your mockups are ready.',
+        false
+      );
       $('#templates').scrollIntoView({ behavior: 'smooth' });
     } catch (err) {
       console.error(err);
@@ -509,16 +584,30 @@
     });
   });
   $('#download-all').addEventListener('click', downloadAll);
+  $$('#quality-group .seg-btn').forEach((b) =>
+    b.addEventListener('click', () => {
+      $$('#quality-group .seg-btn').forEach((x) => {
+        x.classList.toggle('active', x === b);
+        x.setAttribute('aria-checked', x === b);
+      });
+      state.quality = b.dataset.q;
+      OUTPUTS.forEach((out) => {
+        if (!baseSize[out.id]) return;
+        const [ew, eh] = exportSize(out);
+        cards[out.id].size.textContent = `${ew} × ${eh}px · ${state.quality.toUpperCase()}`;
+      });
+    })
+  );
 
   /* ---------- toast ---------- */
   let toastTimer;
-  function toast(msg, isError) {
+  function toast(msg, isError, sticky) {
     const t = $('#toast');
     t.textContent = msg;
     t.classList.toggle('error', !!isError);
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+    if (!sticky) toastTimer = setTimeout(() => t.classList.remove('show'), msg.length > 90 ? 6500 : 3200);
   }
 
   /* ---------- header shadow on scroll ---------- */
