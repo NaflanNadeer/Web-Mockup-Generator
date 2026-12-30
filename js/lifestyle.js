@@ -345,7 +345,11 @@
     const pts = [o, add(o, U), add(o, V), add(add(o, U), V), add(o, mul(N, d)), add(add(add(o, U), V), mul(N, d))];
     pts.push(add(add(o, V), mul(N, d)), add(add(o, U), mul(N, d)));
     return stage(proj, pts, Math.max(w, h) * (ground ? 0.12 : 0.02), (ctx, P) => {
-      if (ground && shadow) {
+      if (ground && shadow && lean >= 75) {
+        const bk = [o, add(o, U), add(add(o, U), V), add(o, V)].map((p) => P(add(p, mul(N, d))));
+        softShadow(ctx, bk.map(([x, y]) => [x + w * 0.03, y + w * 0.05]), w * 0.09, 0.3);
+        softShadow(ctx, bk, w * 0.015, 0.4);
+      } else if (ground && shadow) {
         const b = add(o, V);
         softShadow(ctx, [P(b), P(add(b, U)), P(add(add(b, U), [0, 0, h * 0.28])), P(add(b, [0, 0, h * 0.28]))], w * 0.08, 0.28);
         softShadow(ctx, [P(add(b, [0, 0, -d])), P(add(add(b, U), [0, 0, -d])), P(add(add(b, U), [0, 0, d * 2])), P(add(b, [0, 0, d * 2]))], w * 0.02, 0.45);
@@ -785,6 +789,7 @@
   const LIFESTYLE = [
     {
       id: 'studioWall',
+      group: 'scene',
       name: 'Studio Wall',
       desc: 'Devices against a wall with plants',
       W: 2400, H: 1300, env: true,
@@ -801,6 +806,7 @@
     },
     {
       id: 'deskSetup',
+      group: 'scene',
       name: 'Desk Setup',
       desc: 'Workspace with a lamp and pencil cup',
       W: 2400, H: 1360, env: true,
@@ -817,6 +823,7 @@
     },
     {
       id: 'lineup',
+      group: 'scene',
       name: 'Reflective Lineup',
       desc: 'Four devices on a glossy floor',
       W: 2400, H: 1250, env: true,
@@ -835,6 +842,7 @@
     },
     {
       id: 'angledTrio',
+      group: 'scene',
       name: 'Angled Trio',
       desc: 'Desktop, angled laptop and phone',
       W: 2000, H: 1500,
@@ -857,6 +865,7 @@
     },
     {
       id: 'pageShowcase',
+      group: 'scene',
       name: 'Page Showcase',
       desc: 'Full pages beside a desktop',
       W: 2400, H: 1350,
@@ -879,6 +888,7 @@
     },
     {
       id: 'laptopFloat',
+      group: 'laptop',
       name: 'Floating Laptop',
       desc: 'Laptop hovering at an angle',
       W: 2000, H: 1500,
@@ -889,6 +899,7 @@
     },
     {
       id: 'laptopAngle',
+      group: 'laptop',
       name: 'Laptop Three-Quarter',
       desc: 'Laptop on a surface, side lit',
       W: 2200, H: 1450,
@@ -899,6 +910,7 @@
     },
     {
       id: 'phoneTilt',
+      group: 'phone',
       name: 'Tilted Phone',
       desc: 'Phone turned in perspective',
       W: 1500, H: 1700,
@@ -909,6 +921,7 @@
     },
     {
       id: 'tabletLean',
+      group: 'tablet',
       name: 'Leaning Tablet',
       desc: 'Tablet leaning back at an angle',
       W: 1600, H: 1500,
@@ -919,6 +932,7 @@
     },
     {
       id: 'tabletFolio',
+      group: 'tablet',
       name: 'Tablet Folio Stand',
       desc: 'Landscape tablet in a folding case',
       W: 2100, H: 1500,
@@ -926,6 +940,133 @@
         const dev = WMG.renderDevice('tablet', 'landscape', S.img('desktop'), o);
         const c = folio3D(dev, t, { yaw: -26, pitch: 10, lean: 22, shadow: o.shadow });
         fitInto(ctx, c, W * 0.06, H * 0.06, W * 0.88, H * 0.88, o);
+      },
+    },
+    /* ----- phone angle variations ----- */
+    {
+      id: 'phoneTurnRight',
+      group: 'phone',
+      name: 'Phone Turned Right',
+      W: 1500, H: 1700,
+      draw(ctx, S, W, H, t, o) {
+        const c = slabDevice(S.devices.phone, t, { yaw: 32, pitch: 6, roll: -9, depth: 0.085 });
+        fitInto(ctx, c, W * 0.12, H * 0.07, W * 0.76, H * 0.86, o, true);
+      },
+    },
+    {
+      id: 'phoneStanding',
+      group: 'phone',
+      name: 'Standing Phone',
+      W: 1500, H: 1700,
+      draw(ctx, S, W, H, t, o) {
+        const c = slabDevice(S.devices.phone, t, { yaw: -20, pitch: 10, lean: 9, depth: 0.085, ground: true, shadow: o.shadow });
+        fitInto(ctx, c, W * 0.1, H * 0.05, W * 0.8, H * 0.9, o);
+      },
+    },
+    {
+      id: 'phoneFlat',
+      group: 'phone',
+      name: 'Phone Lying Flat',
+      W: 1800, H: 1500,
+      draw(ctx, S, W, H, t, o) {
+        const c = slabDevice(S.devices.phone, t, { yaw: 28, pitch: 52, lean: 90, depth: 0.085, ground: true, shadow: o.shadow });
+        fitInto(ctx, c, W * 0.06, H * 0.06, W * 0.88, H * 0.88, o);
+      },
+    },
+    {
+      id: 'phoneFloat',
+      group: 'phone',
+      name: 'Floating Phone',
+      W: 1500, H: 1800,
+      draw(ctx, S, W, H, t, o) {
+        const c = slabDevice(S.devices.phone, t, { yaw: -22, pitch: 16, roll: 16, depth: 0.085 });
+        const r = fitInto(ctx, c, W * 0.14, H * 0.04, W * 0.72, H * 0.78, o);
+        if (o.shadow) groundShadow(ctx, r.x + r.w / 2, H * 0.92, r.w * 0.42, r.w * 0.06, 0.28);
+      },
+    },
+    {
+      id: 'phoneDuo',
+      group: 'phone',
+      name: 'Phone Duo',
+      W: 2000, H: 1700,
+      draw(ctx, S, W, H, t, o) {
+        const a = slabDevice(S.devices.phone, t, { yaw: 30, pitch: 6, roll: -7, depth: 0.085 });
+        const b = slabDevice(S.devices.phone, t, { yaw: -30, pitch: 6, roll: 7, depth: 0.085 });
+        fitInto(ctx, a, W * 0.08, H * 0.1, W * 0.48, H * 0.82, o, true);
+        fitInto(ctx, b, W * 0.44, H * 0.06, W * 0.48, H * 0.82, o, true);
+      },
+    },
+    {
+      id: 'phoneCascade',
+      group: 'phone',
+      name: 'Phone Cascade',
+      W: 2200, H: 1600,
+      draw(ctx, S, W, H, t, o) {
+        const c = slabDevice(S.devices.phone, t, { yaw: -26, pitch: 8, roll: 4, depth: 0.085 });
+        [0, 1, 2].forEach((i) => fitInto(ctx, c, W * (0.05 + i * 0.27), H * (0.16 - i * 0.06), W * 0.36, H * 0.78, o, true));
+      },
+    },
+    /* ----- laptop angle variations ----- */
+    {
+      id: 'laptopFront',
+      group: 'laptop',
+      name: 'Laptop Front View',
+      W: 2000, H: 1450,
+      draw(ctx, S, W, H, t, o) {
+        const c = laptop3D(S.img('laptop'), t, o, { yaw: 0, pitch: 22, lean: 12, shadow: o.shadow });
+        fitInto(ctx, c, W * 0.06, H * 0.06, W * 0.88, H * 0.88, o);
+      },
+    },
+    {
+      id: 'laptopSide',
+      group: 'laptop',
+      name: 'Laptop Side Angle',
+      W: 2000, H: 1450,
+      draw(ctx, S, W, H, t, o) {
+        const c = laptop3D(S.img('laptop'), t, o, { yaw: 56, pitch: 14, lean: 14, shadow: o.shadow });
+        fitInto(ctx, c, W * 0.06, H * 0.06, W * 0.88, H * 0.88, o);
+      },
+    },
+    {
+      id: 'laptopHigh',
+      group: 'laptop',
+      name: 'Laptop High Angle',
+      W: 2000, H: 1550,
+      draw(ctx, S, W, H, t, o) {
+        const c = laptop3D(S.img('laptop'), t, o, { yaw: -18, pitch: 42, lean: 20, shadow: o.shadow, light: 1 });
+        fitInto(ctx, c, W * 0.06, H * 0.05, W * 0.88, H * 0.9, o);
+      },
+    },
+    {
+      id: 'laptopLow',
+      group: 'laptop',
+      name: 'Laptop Low Angle',
+      W: 2000, H: 1350,
+      draw(ctx, S, W, H, t, o) {
+        const c = laptop3D(S.img('laptop'), t, o, { yaw: 24, pitch: 6, lean: 8, dist: 4200, shadow: o.shadow });
+        fitInto(ctx, c, W * 0.06, H * 0.06, W * 0.88, H * 0.88, o);
+      },
+    },
+    {
+      id: 'laptopLaidBack',
+      group: 'laptop',
+      name: 'Laptop Laid Back',
+      W: 2000, H: 1450,
+      draw(ctx, S, W, H, t, o) {
+        const c = laptop3D(S.img('laptop'), t, o, { yaw: -24, pitch: 26, lean: 34, shadow: o.shadow, light: 1 });
+        fitInto(ctx, c, W * 0.06, H * 0.06, W * 0.88, H * 0.88, o);
+      },
+    },
+    {
+      id: 'laptopPhone3d',
+      group: 'laptop',
+      name: 'Laptop & Phone Angled',
+      W: 2300, H: 1450,
+      draw(ctx, S, W, H, t, o) {
+        const lap = laptop3D(S.img('laptop'), t, o, { yaw: 28, pitch: 15, shadow: o.shadow });
+        const ph = slabDevice(S.devices.phone, t, { yaw: 28, pitch: 12, lean: 10, depth: 0.085, ground: true, shadow: o.shadow });
+        placeAt(ctx, lap, W * 0.38, H * 0.97, W * 0.78);
+        placeAt(ctx, ph, W * 0.82, H * 0.97, W * 0.19);
       },
     },
   ];

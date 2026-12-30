@@ -107,6 +107,7 @@
       if (out.kind === 'life') {
         card.classList.add('is-life');
         if (lifeById[out.id].env) card.dataset.env = '1';
+        card.dataset.group = lifeById[out.id].group;
       }
       $(host).appendChild(card);
       cards[out.id] = {
@@ -116,6 +117,30 @@
         preview: $('.mock-preview', card),
       };
     });
+  }
+
+  /* filter chips for the 3D & lifestyle gallery */
+  function buildLifeFilter() {
+    const bar = $('#life-filter');
+    const labels = { all: 'All', phone: 'Phones', laptop: 'Laptops', tablet: 'Tablets', scene: 'Scenes' };
+    const counts = LIFESTYLE.reduce((c, s) => ((c[s.group] = (c[s.group] || 0) + 1), c), { all: LIFESTYLE.length });
+    Object.keys(labels)
+      .filter((g) => counts[g])
+      .forEach((g) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'tpl-tab' + (g === 'all' ? ' active' : '');
+        b.setAttribute('aria-pressed', g === 'all');
+        b.innerHTML = `${labels[g]} <span class="tpl-count">${counts[g]}</span>`;
+        b.addEventListener('click', () => {
+          $$('button', bar).forEach((x) => {
+            x.classList.toggle('active', x === b);
+            x.setAttribute('aria-pressed', x === b);
+          });
+          $$('#gallery-life .mock-card').forEach((card) => (card.hidden = g !== 'all' && card.dataset.group !== g));
+        });
+        bar.appendChild(b);
+      });
   }
 
   function paintPreview(target, source, maxW) {
@@ -506,6 +531,7 @@
   buildThemeButtons();
   buildTemplatePicker();
   buildGallery();
+  buildLifeFilter();
   renderAll();
   // re-render once web fonts are ready so canvas text uses Inter
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => scheduleRender(0));
