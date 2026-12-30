@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Web Mockup Generator — Turn any website into device mockups</title>
+  <meta name="description" content="Free online tool to turn any website URL or screenshot into beautiful phone, tablet, laptop and desktop mockups. Download PNGs or a ZIP in seconds." />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- ============ Header ============ -->
+  <header class="site-header">
+    <div class="container nav">
+      <a href="#top" class="brand" aria-label="Web Mockup Generator home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="30" height="30"><rect x="2" y="5" width="22" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M9 25h8M13 20v5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="20" y="11" width="10" height="17" rx="2.2" fill="#fff" stroke="currentColor" stroke-width="2.2"/></svg>
+        </span>
+        <span class="brand-name">Web Mockup <em>Generator</em></span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#templates">Devices</a>
+        <a href="#studio">Studio</a>
+        <a href="#how">How it works</a>
+        <a href="#features">Features</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <a href="#top" class="btn btn-primary btn-sm nav-cta">Create mockup</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ============ Hero ============ -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="dot"></span> Free · No sign-up · Instant</p>
+          <h1>Turn any website into <em>elegant</em> device mockups.</h1>
+          <p class="lede">Paste a URL and we'll capture it on a phone, tablet, laptop and desktop. Then download ready-to-share PNGs. Or upload your own screenshots.</p>
+
+          <form id="url-form" class="url-form" novalidate>
+            <label for="url-input" class="sr-only">Website URL</label>
+            <div class="url-field">
+              <span class="url-prefix">https://</span>
+              <input id="url-input" type="text" inputmode="url" autocomplete="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="yourwebsite.com" />
+              <button type="submit" id="url-submit" class="btn btn-primary">
+                <span class="btn-label">Generate mockups</span>
+                <span class="spinner" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="url-options">
+              <label class="toggle toggle-sm" title="Tries to close cookie banners and popups before capturing">
+                <input type="checkbox" id="hide-popups" />
+                <span class="track"></span>
+                Try to hide cookie banners &amp; popups
+              </label>
+            </div>
+            <p class="url-hint" id="url-hint">Include the full domain, like <code>example.com</code>. Capturing can take up to a minute.</p>
+            <p class="url-error" id="url-error" role="alert" hidden></p>
+          </form>
+
+          <ul class="hero-stats">
+            <li><strong>22</strong> device templates</li>
+            <li><strong>4</strong> frame finishes</li>
+            <li><strong>4</strong> multi-device scenes</li>
+            <li><strong>PNG</strong> &amp; ZIP export</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual">
+          <div class="hero-card">
+            <canvas id="hero-canvas" aria-label="Preview of all devices mockup"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Upload ============ -->
+    <section class="uploads" id="uploads">
+      <div class="container">
+        <div class="section-head compact">
+          <h2>Or upload your own screenshots</h2>
+          <p>Drop a PNG, JPG or WebP into each device. Anything you leave empty keeps its current image.</p>
+        </div>
+        <div class="dropzones">
+          <label class="dropzone" data-slot="mobile">
+            <input type="file" accept="image/png,image/jpeg,image/webp" />
+            <span class="dz-thumb" aria-hidden="true"></span>
+            <span class="dz-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>
+            <span class="dz-title">Phone</span>
+            <span class="dz-sub">Portrait · e.g. 1179×2556</span>
+            <button type="button" class="dz-clear" aria-label="Remove phone screenshot">&times;</button>
+          </label>
+          <label class="dropzone" data-slot="tablet">
+            <input type="file" accept="image/png,image/jpeg,image/webp" />
+            <span class="dz-thumb" aria-hidden="true"></span>
+            <span class="dz-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>
+            <span class="dz-title">Tablet</span>
+            <span class="dz-sub">Portrait · e.g. 2048×2732</span>
+            <button type="button" class="dz-clear" aria-label="Remove tablet screenshot">&times;</button>
+          </label>
+          <label class="dropzone" data-slot="laptop">
+            <input type="file" accept="image/png,image/jpeg,image/webp" />
+            <span class="dz-thumb" aria-hidden="true"></span>
+            <span class="dz-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg></span>
+            <span class="dz-title">Laptop</span>
+            <span class="dz-sub">Landscape · 16:10</span>
+            <button type="button" class="dz-clear" aria-label="Remove laptop screenshot">&times;</button>
+          </label>
+          <label class="dropzone" data-slot="desktop">
+            <input type="file" accept="image/png,image/jpeg,image/webp" />
+            <span class="dz-thumb" aria-hidden="true"></span>
+            <span class="dz-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="3" width="19" height="13" rx="1.5"/><path d="M9 21h6M12 16v5"/></svg></span>
+            <span class="dz-title">Desktop</span>
+            <span class="dz-sub">Landscape · 16:9 (also browser)</span>
+            <button type="button" class="dz-clear" aria-label="Remove desktop screenshot">&times;</button>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Device templates ============ -->
+    <section class="templates" id="templates">
+      <div class="container">
+        <div class="section-head compact">
+          <p class="eyebrow center">Device templates</p>
+          <h2>Pick the devices you like</h2>
+          <p>Each device type has several designs. Your choice is used in every scene and single mockup below.</p>
+        </div>
+        <div class="tpl-tabs" id="tpl-tabs" role="tablist" aria-label="Device type"></div>
+        <div class="tpl-grid" id="tpl-grid"></div>
+        <div class="tpl-summary" id="tpl-summary" aria-label="Current device selection"></div>
+      </div>
+    </section>
+
+    <!-- ============ Studio ============ -->
+    <section class="studio" id="studio">
+      <div class="container">
+        <div class="studio-head">
+          <div>
+            <h2>Your mockups</h2>
+            <p id="source-label" class="source-label">Showing a sample page. Enter a URL or upload screenshots to make your own.</p>
+          </div>
+          <button id="download-all" class="btn btn-primary btn-lg">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="btn-label">Download all (ZIP)</span>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="studio-grid">
+          <!-- Controls -->
+          <aside class="panel" aria-label="Customize mockups">
+            <div class="panel-group">
+              <h3>Frame finish</h3>
+              <div class="seg" role="radiogroup" id="theme-group" aria-label="Frame finish"></div>
+            </div>
+
+            <div class="panel-group">
+              <h3>Background</h3>
+              <div class="swatches" role="radiogroup" id="bg-group">
+                <button type="button" class="swatch active" data-bg="transparent" title="Transparent" aria-label="Transparent"><span class="checker"></span></button>
+                <button type="button" class="swatch" data-bg="white" title="White" aria-label="White"><span style="background:#fff"></span></button>
+                <button type="button" class="swatch" data-bg="mist" title="Mist" aria-label="Mist"><span style="background:#eef5f2"></span></button>
+                <button type="button" class="swatch" data-bg="dawn" title="Dawn" aria-label="Dawn gradient"><span style="background:linear-gradient(135deg,#f6f1e7,#d5e9e1)"></span></button>
+                <button type="button" class="swatch" data-bg="emerald" title="Emerald" aria-label="Emerald"><span style="background:#0f5c4d"></span></button>
+                <button type="button" class="swatch" data-bg="gradient" title="Emerald gradient" aria-label="Emerald gradient"><span style="background:linear-gradient(135deg,#0b4a3e,#2a9d84)"></span></button>
+                <button type="button" class="swatch" data-bg="charcoal" title="Charcoal" aria-label="Charcoal"><span style="background:#16181b"></span></button>
+                <label class="swatch swatch-custom" data-bg="custom" title="Custom color">
+                  <input type="color" id="custom-color" value="#c9a96e" aria-label="Custom background color" />
+                  <span id="custom-swatch" style="background:#c9a96e"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="panel-group">
+              <div class="row-between">
+                <h3>Padding</h3>
+                <output id="padding-value">4%</output>
+              </div>
+              <input type="range" id="padding" min="0" max="20" step="1" value="4" />
+            </div>
+
+            <div class="panel-group toggles">
+              <label class="toggle"><input type="checkbox" id="shadow" checked /><span class="track"></span>Drop shadow</label>
+              <label class="toggle"><input type="checkbox" id="statusbar" checked /><span class="track"></span>Phone status bar</label>
+              <label class="toggle"><input type="checkbox" id="glare" /><span class="track"></span>Glass reflection</label>
+            </div>
+
+            <p class="panel-note">Turn off the status bar if your phone screenshot already includes one.</p>
+          </aside>
+
+          <!-- Results -->
+          <div class="results">
+            <div class="results-block">
+              <h3 class="results-title">Scenes <span>Several devices in one image</span></h3>
+              <div class="gallery gallery-scenes" id="gallery-scenes"></div>
+            </div>
+            <div class="results-block">
+              <h3 class="results-title">Single devices <span>Your chosen design for each device · <a href="#templates">change</a></span></h3>
+              <div class="gallery gallery-devices" id="gallery-devices"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ How it works ============ -->
+    <section class="how" id="how">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow center">How it works</p>
+          <h2>Three steps to polished mockups</h2>
+        </div>
+        <ol class="steps">
+          <li>
+            <span class="step-num">01</span>
+            <h3>Enter a URL</h3>
+            <p>Type any public website address. We capture it at phone, tablet and desktop sizes. Or drop in your own screenshots.</p>
+          </li>
+          <li>
+            <span class="step-num">02</span>
+            <h3>Pick devices &amp; style</h3>
+            <p>Choose from 22 phone, tablet, laptop, desktop and browser designs. Then set the finish, background, padding and shadow. Every preview updates as you go.</p>
+          </li>
+          <li>
+            <span class="step-num">03</span>
+            <h3>Download</h3>
+            <p>Save each mockup as a high-resolution PNG, or get every mockup at once in a ZIP file.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ============ Features ============ -->
+    <section class="features" id="features">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow center">Features</p>
+          <h2>Everything you need, nothing you don't</h2>
+        </div>
+        <div class="feature-grid">
+          <article class="feature">
+            <div class="f-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></div>
+            <h3>Automatic screenshots</h3>
+            <p>Enter a URL and get real phone, tablet and desktop captures, with no browser extensions or manual cropping.</p>
+          </article>
+          <article class="feature">
+            <div class="f-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="13" height="10" rx="1.5"/><rect x="15" y="9" width="6" height="11" rx="1.5"/><path d="M6 18h6"/></svg></div>
+            <h3>22 device templates</h3>
+            <p>Island, notch, punch-hole and classic phones; modern, classic, slim and landscape tablets; five laptops, five desktops and four browser windows.</p>
+          </article>
+          <article class="feature">
+            <div class="f-icon"><svg viewBox="0 0 24 24"><path d="M4 16l4-4 3 3 5-6 4 5"/><rect x="3" y="3" width="18" height="18" rx="2"/></svg></div>
+            <h3>Scenes &amp; transparent PNGs</h3>
+            <p>Multi-device scenes resize to fit whichever devices you choose. Export them with a transparent background or a color of your choice.</p>
+          </article>
+          <article class="feature">
+            <div class="f-icon"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg></div>
+            <h3>One-click ZIP</h3>
+            <p>Download every scene and device in a single ZIP file.</p>
+          </article>
+          <article class="feature">
+            <div class="f-icon"><svg viewBox="0 0 24 24"><path d="M12 2l2.6 6.4L21 9l-5 4.4L17.5 20 12 16.6 6.5 20 8 13.4 3 9l6.4-.6z"/></svg></div>
+            <h3>Smart details</h3>
+            <p>The phone status bar matches the color at the top of your page, so mockups look like real devices.</p>
+          </article>
+          <article class="feature">
+            <div class="f-icon"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div>
+            <h3>Private by design</h3>
+            <p>Mockups are drawn in your browser. Screenshots you upload never leave your device.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ FAQ ============ -->
+    <section class="faq" id="faq">
+      <div class="container narrow">
+        <div class="section-head">
+          <p class="eyebrow center">FAQ</p>
+          <h2>Questions, answered</h2>
+        </div>
+        <details>
+          <summary>Is Web Mockup Generator free?</summary>
+          <p>Yes. There are no accounts and no watermarks on your exported mockups.</p>
+        </details>
+        <details>
+          <summary>Which device designs can I choose from?</summary>
+          <p>There are 22 templates: 4 phones (Island, Notch, Punch-hole, Classic), 4 tablets (Modern, Classic, Slim, Landscape), 5 laptops (Modern, Edge-to-edge, Classic, Unibody, 2-in-1), 5 desktops (Monitor, All-in-One, Classic AIO, Ultrawide, Studio) and 4 browser windows. Each comes in Midnight, Silver, Champagne or Emerald.</p>
+        </details>
+        <details>
+          <summary>Why didn't my website capture?</summary>
+          <p>If a popup or menu shows up that shouldn't, turn off "Try to hide cookie banners &amp; popups" and capture again. That option clicks things that look like popup buttons, and on some sites it opens a dialog by mistake. The site must be public. Pages behind a login, with strict bot protection, or that load very slowly may fail. Check the address and try again. If it still fails, take screenshots yourself and upload them above.</p>
+        </details>
+        <details>
+          <summary>How long does capturing take?</summary>
+          <p>Usually 10–30 seconds. A site captured for the first time can take up to a minute. Captures are cached for 24 hours, so repeat requests are faster.</p>
+        </details>
+        <details>
+          <summary>What resolution are the downloads?</summary>
+          <p>Scenes are about 2400px wide and single devices up to about 2200px, plus any padding you add. That's sharp enough for hero sections, decks and social posts.</p>
+        </details>
+        <details>
+          <summary>Can I use the mockups commercially?</summary>
+          <p>Yes. You can use your exported mockups in client work, portfolios, app stores and marketing. Make sure you have the rights to the website content shown.</p>
+        </details>
+        <details>
+          <summary>Are my uploaded screenshots stored anywhere?</summary>
+          <p>No. Uploaded images are processed only in your browser and are never sent to a server.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ Footer ============ -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="26" height="26"><rect x="2" y="5" width="22" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M9 25h8M13 20v5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="20" y="11" width="10" height="17" rx="2.2" fill="#0f5c4d" stroke="currentColor" stroke-width="2.2"/></svg>
+        </span>
+        <span class="brand-name">Web Mockup <em>Generator</em></span>
+      </div>
+      <p class="footer-meta">Website screenshots powered by <a href="https://www.thum.io" target="_blank" rel="noopener noreferrer">thum.io</a> · © <span id="year">2026</span> Web Mockup Generator</p>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <script src="js/devices.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
