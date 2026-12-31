@@ -215,6 +215,7 @@
     });
     $('.hero-card').classList.toggle('is-transparent', transparent);
     renderTemplates();
+    if (photos) photos.render();
   }
 
   /* ---------- device template picker ---------- */
@@ -321,16 +322,21 @@
       const shared = buildDeviceCanvases(sharedScale());
       // PNG encoding runs off the main thread, so keep rendering while earlier images encode
       const pending = [];
-      for (let i = 0; i < OUTPUTS.length; i++) {
-        const out = OUTPUTS[i];
-        toast(`Rendering ${q} mockups… ${i + 1} of ${OUTPUTS.length}`, false, true);
+      // drawn mockups first, then the photo mockups (their full-size photos load on demand)
+      const jobs = [
+        ...OUTPUTS.map((out) => ({ file: fileOf(out), render: async () => renderExport(out, shared) })),
+        ...(photos ? photos.exportItems() : []),
+      ];
+      for (let i = 0; i < jobs.length; i++) {
+        const item = jobs[i];
+        toast(`Rendering ${q} mockups… ${i + 1} of ${jobs.length}`, false, true);
         await nextFrame();
-        const job = canvasToBlob(renderExport(out, shared));
+        const job = item.render().then(canvasToBlob);
         if (zip) {
-          pending.push(job.then((blob) => zip.file(fileOf(out), blob)));
+          pending.push(job.then((blob) => zip.file(item.file, blob)));
           if (pending.length >= 3) await pending.shift();
         } else {
-          saveBlob(await job, prefix() + fileOf(out));
+          saveBlob(await job, prefix() + item.file);
           await new Promise((r) => setTimeout(r, 350));
         }
       }
@@ -339,7 +345,7 @@
         toast('Packing ZIP…', false, true);
         const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
         saveBlob(blob, `${prefix()}mockups-${state.quality}.zip`);
-        toast(`ZIP with ${OUTPUTS.length} ${q} mockups downloaded`);
+        toast(`ZIP with ${jobs.length} ${q} mockups downloaded`);
       } else {
         toast(`All ${q} mockups downloaded`);
       }
@@ -608,6 +614,7 @@
         const [ew, eh] = exportSize(out);
         cards[out.id].size.textContent = `${ew} × ${eh}px · ${state.quality.toUpperCase()}`;
       });
+      if (photos) photos.updateSizes();
     })
   );
 
@@ -629,6 +636,19 @@
   $('#year').textContent = new Date().getFullYear();
 
   /* ---------- init ---------- */
+  // real photo mockups (js/photos.js)
+  const photos =
+    window.WMG.createPhotoStudio &&
+    window.WMG.createPhotoStudio({
+      imageFor,
+      quality: () => QUALITY[state.quality],
+      qualityLabel: () => state.quality.toUpperCase(),
+      toast,
+      saveBlob,
+      canvasToBlob,
+      prefix,
+      slug,
+    });
   buildThemeButtons();
   buildTemplatePicker();
   buildGallery();

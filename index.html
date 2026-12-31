@@ -66,6 +66,7 @@
             <li><strong>22</strong> device templates</li>
             <li><strong>4</strong> frame finishes</li>
             <li><strong>26</strong> scenes, incl. 3D</li>
+            <li><strong>10</strong> real device photos</li>
             <li><strong>4K</strong> PNG &amp; ZIP export</li>
           </ul>
         </div>
@@ -216,6 +217,12 @@
               <div class="tpl-tabs life-filter" id="life-filter" aria-label="Filter 3D and lifestyle mockups"></div>
               <div class="gallery gallery-life" id="gallery-life"></div>
             </div>
+            <div class="results-block" id="photos">
+              <h3 class="results-title">Real photo mockups <span>Your screenshots on photos of real devices · drag the corners or use your own photo</span></h3>
+              <div class="tpl-tabs life-filter" id="photo-filter" aria-label="Filter photo mockups"></div>
+              <div class="gallery gallery-photos" id="gallery-photos"></div>
+              <p class="photo-credits" id="photo-credits"></p>
+            </div>
           </div>
         </div>
       </div>
@@ -272,9 +279,14 @@
             <p>Many laptop and phone angles, a tablet on a folio stand, plus styled desk, studio and lineup scenes. Export with a transparent background or a color of your choice.</p>
           </article>
           <article class="feature">
+            <div class="f-icon"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
+            <h3>Real photo mockups</h3>
+            <p>Put your site on photos of real laptops, phones, tablets and desktops, or upload your own photo and drag four corners onto its screen.</p>
+          </article>
+          <article class="feature">
             <div class="f-icon"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg></div>
             <h3>One-click ZIP</h3>
-            <p>Download every scene and device in a single ZIP file.</p>
+            <p>Download every scene, device and photo mockup in a single ZIP file.</p>
           </article>
           <article class="feature">
             <div class="f-icon"><svg viewBox="0 0 24 24"><path d="M12 2l2.6 6.4L21 9l-5 4.4L17.5 20 12 16.6 6.5 20 8 13.4 3 9l6.4-.6z"/></svg></div>
@@ -308,6 +320,10 @@
         <details>
           <summary>What are the 3D &amp; lifestyle scenes?</summary>
           <p>22 extra mockups: eight laptop angles (front, side, high, low, laid back, floating, three-quarter, with a phone), seven phone angles (tilted left or right, standing, lying flat, floating, duo, cascade), leaning and folio-stand tablets, and staged scenes (studio wall with plants, desk setup with a lamp, reflective lineup, angled trio and a page showcase). They use your frame finish and device choices. The staged scenes have their own backdrop, so the background and padding options don't apply to them.</p>
+        </details>
+        <details>
+          <summary>Can I use photos of real devices?</summary>
+          <p>Yes. Under Real photo mockups there are 10 photos of laptops, desktops, tablets and phones, where your screenshots are fitted to each screen in perspective. Click Adjust to drag the four corners if you want a different fit, or choose Use your own photo, upload any picture of a device and drag the corners onto its screen. You can add up to three screens to your own photo. Uploaded photos stay in your browser. The bundled photos are public domain (CC0), with brand logos removed.</p>
         </details>
         <details>
           <summary>Why didn't my website capture?</summary>
@@ -351,6 +367,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
   <script src="js/devices.js" defer></script>
   <script src="js/lifestyle.js" defer></script>
+  <script src="js/photo-data.js" defer></script>
+  <script src="js/photos.js" defer></script>
   <script src="js/app.js" defer></script>
 </body>
 </html>

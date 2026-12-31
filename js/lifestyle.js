@@ -1246,5 +1246,5 @@
     return c;
   }
 
-  Object.assign(WMG, { LIFESTYLE, renderLifestyle });
+  Object.assign(WMG, { LIFESTYLE, renderLifestyle, warp });
 })();
